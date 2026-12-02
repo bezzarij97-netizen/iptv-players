@@ -1,0 +1,60 @@
+name: Build IPTV Player
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable }
+      - run: flutter create . --platforms=android --project-name iptv_player
+      - name: Autoriser Internet et les liens http
+        run: |
+          sed -i 's#<application#<uses-permission android:name="android.permission.INTERNET"/>\n    <application android:usesCleartextTraffic="true"#' android/app/src/main/AndroidManifest.xml
+      - run: flutter pub get
+      - run: flutter build apk --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: IPTV-Player-android-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable }
+      - run: flutter create . --platforms=windows --project-name iptv_player
+      - run: flutter pub get
+      - run: flutter build windows --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: IPTV-Player-windows-exe
+          path: build/windows/x64/runner/Release/
+
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable }
+      - run: flutter create . --platforms=macos --project-name iptv_player
+      - name: Autoriser l'accès réseau
+        run: |
+          for f in macos/Runner/*.entitlements; do
+            sed -i '' 's#<dict>#<dict><key>com.apple.security.network.client</key><true/>#' "$f"
+          done
+      - run: flutter pub get
+      - run: flutter build macos --release
+      - run: cd build/macos/Build/Products/Release && zip -r IPTV-Player-mac.zip iptv_player.app
+      - uses: actions/upload-artifact@v4
+        with:
+          name: IPTV-Player-macos
+          path: build/macos/Build/Products/Release/IPTV-Player-mac.zip
